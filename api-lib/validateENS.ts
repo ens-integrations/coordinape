@@ -1,7 +1,9 @@
-import { getProvider } from './provider';
+import { resolveEnsAddress } from '../src/utils/viem/ens';
+
+import { BE_ALCHEMY_API_KEY } from './config';
 
 export const isValidENS = async (name: string, address?: string) => {
-  const resolvedAddress = await getProvider(1).resolveName(name);
+  const resolvedAddress = await resolveEnsAddress(name, BE_ALCHEMY_API_KEY);
   if (
     !resolvedAddress ||
     resolvedAddress.toLowerCase() !== address?.toLowerCase()

@@ -1,21 +1,11 @@
-import { AlchemyProvider } from '@ethersproject/providers';
 import { isAddress } from 'ethers/lib/utils';
 import { DateTime } from 'luxon';
 import { z } from 'zod';
 
-import { VITE_FE_ALCHEMY_API_KEY } from '../../config/env';
-
-let _provider: AlchemyProvider;
-
-export const provider = () => {
-  if (!_provider) {
-    _provider = new AlchemyProvider('homestead', VITE_FE_ALCHEMY_API_KEY);
-  }
-  return _provider;
-};
+import { resolveEnsAddress } from '../../utils/viem/ens';
 
 export const isValidENS = async (name: string, address?: string) => {
-  const resolvedAddress = await provider().resolveName(name);
+  const resolvedAddress = await resolveEnsAddress(name);
   if (
     !resolvedAddress ||
     resolvedAddress.toLowerCase() !== address?.toLowerCase()
@@ -38,11 +28,10 @@ export const zStringISODateUTC = z
 
 export const zEthAddress = z
   .string()
-  // `resolveName` throws outright if it is passed a malformed eth address
-  // so we need to refine it first so safeParseAsync doesn't throw
-  // unexpectedly
+  // refine first so malformed input is reported as an invalid address instead
+  // of being looked up as an ENS name
   .refine(s => s.endsWith('.eth') || isAddress(s), 'Address is invalid')
-  .transform(s => provider().resolveName(s))
+  .transform(s => resolveEnsAddress(s))
   .refine(s => s, 'unresolved ENS name')
   // the falsy case is unreachable, but required for soundness
   .transform(s => (s ? s.toLowerCase() : ''));
