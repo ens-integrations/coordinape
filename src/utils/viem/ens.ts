@@ -24,23 +24,27 @@ export const resolveEnsAddress = async (
   // viem reports a failed gateway request as null, the same as a name that
   // doesn't resolve. The ensNames cron renames profiles whose name doesn't
   // resolve, so we have to tell the two apart.
-  let gatewayError: unknown;
+  let error: unknown;
   const client = createPublicClient({
     chain: mainnet,
     transport: http(`https://eth-mainnet.g.alchemy.com/v2/${alchemyApiKey}`),
     ccipRead: {
-      request: async params => {
-        try {
-          return await ccipRequest(params);
-        } catch (e) {
-          gatewayError = e;
+      request: params =>
+        ccipRequest(params).catch(e => {
+          error = e;
           throw e;
-        }
-      },
+        }),
     },
   });
 
-  const address = await client.getEnsAddress({ name });
-  if (!address && gatewayError) throw gatewayError;
+  const address = await client.getEnsAddress({ name }).catch(e => {
+    error = e;
+    return null;
+  });
+  if (!address && error) {
+    // API handlers return error messages to the caller, and viem's contain the
+    // RPC url with the API key
+    throw new Error(`ENS lookup failed for ${name}`, { cause: error });
+  }
   return address;
 };

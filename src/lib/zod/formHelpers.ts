@@ -4,8 +4,12 @@ import { z } from 'zod';
 
 import { resolveEnsAddress } from '../../utils/viem/ens';
 
+// forms show a failed lookup the same way as a name that doesn't resolve
+const resolveOrNull = (nameOrAddress: string) =>
+  resolveEnsAddress(nameOrAddress).catch(() => null);
+
 export const isValidENS = async (name: string, address?: string) => {
-  const resolvedAddress = await resolveEnsAddress(name);
+  const resolvedAddress = await resolveOrNull(name);
   if (
     !resolvedAddress ||
     resolvedAddress.toLowerCase() !== address?.toLowerCase()
@@ -31,7 +35,7 @@ export const zEthAddress = z
   // refine first so malformed input is reported as an invalid address instead
   // of being looked up as an ENS name
   .refine(s => s.endsWith('.eth') || isAddress(s), 'Address is invalid')
-  .transform(s => resolveEnsAddress(s))
+  .transform(resolveOrNull)
   .refine(s => s, 'unresolved ENS name')
   // the falsy case is unreachable, but required for soundness
   .transform(s => (s ? s.toLowerCase() : ''));
